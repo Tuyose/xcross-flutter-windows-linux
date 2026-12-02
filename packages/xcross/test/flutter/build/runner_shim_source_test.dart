@@ -15,7 +15,6 @@ void main() {
     );
     expect(source, contains('self.window = window'));
     expect(source, isNot(contains('[[UIScreen mainScreen] bounds]')));
-    expect(source, isNot(contains('application launch started')));
     expect(source, isNot(contains('Flutter engine initialized')));
   });
 
@@ -36,6 +35,15 @@ void main() {
     expect(appDelegate, isNot(contains('FlutterViewController')));
     expect(appDelegate, isNot(contains('UIWindow')));
     expect(sceneDelegate, contains('willConnectToSession'));
+    expect(sceneDelegate, contains('initWithName:@"main"'));
+    expect(sceneDelegate, contains('[self.flutterEngine runWithEntrypoint:nil]'));
+    expect(sceneDelegate, contains('XcrossRegisterGeneratedPlugins(self.flutterEngine)'));
+    expect(sceneDelegate, contains('initWithEngine:self.flutterEngine'));
+    expect(
+      sceneDelegate.indexOf('XcrossRegisterGeneratedPlugins(self.flutterEngine)'),
+      lessThan(sceneDelegate.indexOf('[self.flutterEngine runWithEntrypoint:nil]')),
+    );
+    expect(sceneDelegate, isNot(contains('didInitializeImplicitFlutterEngine')));
     expect(sceneDelegate, contains('initWithWindowScene:windowScene'));
     expect(sceneDelegate, contains('self.window = window'));
     expect(sceneDelegate, contains('[super scene:scene'));
@@ -51,7 +59,7 @@ void main() {
     );
     expect(
       source,
-      contains('[xcross] Flutter engine initialized; registering plugins'),
+      contains('[xcross] Flutter engine created; registering plugins'),
     );
     expect(source, contains('[xcross] plugin registration completed'));
   });

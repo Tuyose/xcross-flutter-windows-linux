@@ -263,19 +263,13 @@ final class RunnerShim<T extends PlatformHostInterface> {
     return version.isEmpty ? null : version;
   }
 
-  /// Minimal ObjC Runner that boots Flutter via FlutterAppDelegate.
+  /// Minimal Runner that boots Flutter with an explicit engine.
   ///
-  /// When [hasPlugins] is false (the common, today's-behaviour case), this is
-  /// byte-identical to the original hardcoded template: a local, empty
-  /// `GeneratedPluginRegistrant` stub, so projects without Swift Package
-  /// Manager plugins are entirely unaffected.
-  ///
-  /// When [hasPlugins] is true, the local stub is replaced by a plain
-  /// `extern` forward declaration of the `@_cdecl`-exported registrant
-  /// symbol from the generated Flutter-plugins dylib (see
-  /// `GeneratedPluginsPackage` in ios_plugin_package.dart) — no
-  /// generated-header or clang-modules setup needed, just a normal C symbol
-  /// resolved at link time by [_linkBinary].
+  /// Plugin registration must happen on the engine before `runWithEntrypoint:`.
+  /// Registering only from `FlutterImplicitEngineDelegate` is too late for
+  /// release/scene launches: Dart `main()` can call a plugin channel before the
+  /// implicit-engine callback fires, producing MissingPluginException during
+  /// startup. The explicit engine path makes registration deterministic.
   @visibleForTesting
   static String runnerObjcSource({
     required bool hasPlugins,
@@ -286,7 +280,7 @@ final class RunnerShim<T extends PlatformHostInterface> {
 #import <Flutter/Flutter.h>
 
 ${hasPlugins ? _pluginsExternDeclaration : _emptyPluginRegistrantStub}
-@interface AppDelegate : FlutterAppDelegate <FlutterImplicitEngineDelegate>
+@interface AppDelegate : FlutterAppDelegate
 @end
 @implementation AppDelegate
 - (BOOL)application:(UIApplication*)application didFinishLaunchingWithOptions:(NSDictionary*)launchOptions {
@@ -295,21 +289,26 @@ ${hasPlugins ? _pluginsExternDeclaration : _emptyPluginRegistrantStub}
   ${verbose ? 'NSLog(@"[xcross] FlutterAppDelegate didFinishLaunching returned: %@", launched ? @"YES" : @"NO");' : ''}
   return launched;
 }
-- (void)didInitializeImplicitFlutterEngine:(NSObject<FlutterImplicitEngineBridge>*)engineBridge {
-  ${verbose ? 'NSLog(@"[xcross] Flutter engine initialized; registering plugins");' : ''}
-  ${hasPlugins ? '${GeneratedPluginsConstants.registrantSymbol}(engineBridge.pluginRegistry);' : '[GeneratedPluginRegistrant registerWithRegistry:engineBridge.pluginRegistry];'}
-  ${verbose && !hasPlugins ? 'NSLog(@"[xcross] plugin registration summary: 0 attempted, 0 registered, 0 failed");' : ''}
-  ${verbose ? 'NSLog(@"[xcross] plugin registration completed");' : ''}
-}
 @end
 
 @interface SceneDelegate : FlutterSceneDelegate
+@property(nonatomic, strong) FlutterEngine* flutterEngine;
 @end
 @implementation SceneDelegate
 - (void)scene:(UIScene*)scene willConnectToSession:(UISceneSession*)session options:(UISceneConnectionOptions*)connectionOptions {
   if (![scene isKindOfClass:[UIWindowScene class]]) return;
   UIWindowScene* windowScene = (UIWindowScene*)scene;
-  FlutterViewController* flutterViewController = [[FlutterViewController alloc] initWithProject:nil nibName:nil bundle:nil];
+  ${verbose ? 'NSLog(@"[xcross] Flutter engine created; registering plugins");' : ''}
+  self.flutterEngine = [[FlutterEngine alloc] initWithName:@"main"];
+  ${hasPlugins ? 'XcrossRegisterGeneratedPlugins(self.flutterEngine);' : ''}
+  ${verbose && !hasPlugins ? 'NSLog(@"[xcross] plugin registration summary: 0 attempted, 0 registered, 0 failed");' : ''}
+  BOOL engineStarted = [self.flutterEngine runWithEntrypoint:nil];
+  if (!engineStarted) {
+    NSLog(@"[xcross] Flutter engine failed to start");
+    return;
+  }
+  ${verbose ? 'NSLog(@"[xcross] plugin registration completed");' : ''}
+  FlutterViewController* flutterViewController = [[FlutterViewController alloc] initWithEngine:self.flutterEngine nibName:nil bundle:nil];
   [flutterViewController setFlutterViewDidRenderCallback:^{
     NSLog(@"[xcross] first Flutter frame rendered");
   }];
