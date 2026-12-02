@@ -15,6 +15,7 @@ void main() {
     );
     expect(source, contains('self.window = window'));
     expect(source, isNot(contains('[[UIScreen mainScreen] bounds]')));
+    expect(source, isNot(contains('application launch started')));
     expect(source, isNot(contains('Flutter engine initialized')));
   });
 
