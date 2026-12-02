@@ -5519,6 +5519,49 @@ module FirebaseFirestore {
     });
   });
 
+  group('SwiftPM workspace build state', () {
+    test(
+      'invalidates native build state but preserves dependency checkouts',
+      () async {
+        final workspace = SwiftPmWorkspace.forProject(
+          tmp.path,
+          environment: {'XCROSS_CACHE_DIR': tmp.path},
+          policy: _swiftPmRuntime.targetPolicy,
+        );
+        final triple = 'arm64-apple-ios';
+        final scratch = Directory(workspace.scratch)
+          ..createSync(recursive: true);
+        for (final name in ['build.db', 'debug.yaml', 'plugin-tools.yaml']) {
+          File(p.join(scratch.path, name)).writeAsStringSync('stale');
+        }
+        final target = Directory(p.join(scratch.path, triple, 'debug'))
+          ..createSync(recursive: true);
+        File(p.join(target.path, 'description.json')).writeAsStringSync('{}');
+        final checkouts = Directory(
+          p.join(scratch.path, 'checkouts', 'firebase-ios-sdk'),
+        )..createSync(recursive: true);
+        final workspaceState = File(
+          p.join(scratch.path, 'workspace-state.json'),
+        )..writeAsStringSync('{}');
+
+        await workspace.invalidateBuildState(
+          fileSystem: _swiftPmRuntime.artifactFileSystem,
+          swiftSdkTriple: triple,
+        );
+
+        expect(File(p.join(scratch.path, 'build.db')).existsSync(), isFalse);
+        expect(File(p.join(scratch.path, 'debug.yaml')).existsSync(), isFalse);
+        expect(
+          File(p.join(scratch.path, 'plugin-tools.yaml')).existsSync(),
+          isFalse,
+        );
+        expect(Directory(p.join(scratch.path, triple)).existsSync(), isFalse);
+        expect(checkouts.existsSync(), isTrue);
+        expect(workspaceState.existsSync(), isTrue);
+      },
+    );
+  });
+
   group('build', () {
     test(
       'returns null and writes nothing when there are no SPM plugins',

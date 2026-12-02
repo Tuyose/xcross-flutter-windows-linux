@@ -244,12 +244,10 @@ final class GeneratedPluginsPackage<T extends PlatformHostInterface> {
         );
         return reused;
       }
-      final targetDirectory = runtime.artifactFileSystem.directory(
-        targetDebugDir,
+      await workspace.invalidateBuildState(
+        fileSystem: runtime.artifactFileSystem,
+        swiftSdkTriple: deploymentTarget.swiftSdkTriple,
       );
-      if (targetDirectory.existsSync()) {
-        await targetDirectory.delete(recursive: true);
-      }
 
       final interopProductsByPlugin = <String, Set<String>>{};
 

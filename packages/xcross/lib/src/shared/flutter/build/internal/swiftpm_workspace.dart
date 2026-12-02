@@ -4,6 +4,7 @@ import 'dart:io';
 import 'package:crypto/crypto.dart';
 import 'package:meta/meta.dart';
 import 'package:path/path.dart' as p;
+import 'package:xcross/src/shared/flutter/swiftpm/artifact_filesystem.dart';
 import 'package:xcross/src/target/shared/flutter/flutter_target_build_policy.dart';
 
 @internal
@@ -49,6 +50,24 @@ final class SwiftPmWorkspace {
 
   String get packages => p.join(root, 'plugins');
   String get scratch => p.join(root, 'scratch');
+
+  /// Removes SwiftPM's native build graph and target outputs while retaining
+  /// resolved dependency checkouts and downloaded artifacts.
+  Future<void> invalidateBuildState({
+    required SwiftPmArtifactFileSystem fileSystem,
+    required String swiftSdkTriple,
+  }) async {
+    for (final path in [
+      p.join(scratch, 'build.db'),
+      p.join(scratch, 'debug.yaml'),
+      p.join(scratch, 'plugin-tools.yaml'),
+    ]) {
+      final file = fileSystem.file(path);
+      if (file.existsSync()) await file.delete();
+    }
+    final target = fileSystem.directory(p.join(scratch, swiftSdkTriple));
+    if (target.existsSync()) await target.delete(recursive: true);
+  }
 
   static String _canonicalProjectPath(
     String projectRoot,
