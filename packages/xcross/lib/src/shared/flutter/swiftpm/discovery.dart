@@ -19,6 +19,9 @@ import 'package:xcross/src/shared/flutter/swiftpm/toolchain.dart';
 const String flutterFrameworkPackageName = 'FlutterFramework';
 @internal
 const String pluginsProductName = 'FlutterPluginsGenerated';
+@internal
+const String generatedSourceFingerprintVersion =
+    'xcross-swiftpm-generated-sources-v2-idempotent-registration';
 
 @internal
 final class SwiftPmDiscovery<T extends PlatformHostInterface> {
@@ -40,6 +43,7 @@ final class SwiftPmDiscovery<T extends PlatformHostInterface> {
     required bool verbose,
     String? toolchainIdentity,
     String? sdkIdentity,
+    String generatedSourceVersion = generatedSourceFingerprintVersion,
   }) async {
     Digest? result;
     final input = sha256.startChunkedConversion(
@@ -51,9 +55,10 @@ final class SwiftPmDiscovery<T extends PlatformHostInterface> {
       input.add(const [0]);
     }
 
-    // v7 invalidated dylibs compiled with availability guards disabled; v8
-    // invalidates staged sources compiled before State-wrapper recovery.
-    add('xcross-swiftpm-build-v9-open-apple-macros');
+    // Bump [generatedSourceFingerprintVersion] whenever generated Swift/ObjC
+    // source changes without a corresponding plugin input change. Otherwise a
+    // stale SwiftPM dylib can be reused after a generator fix.
+    add(generatedSourceVersion);
     add(objectiveCLinkerSwiftDriverArguments.join('\u0001'));
     add(hostPolicy.fingerprintArguments.join('\u0001'));
     add(deploymentTarget.version);
