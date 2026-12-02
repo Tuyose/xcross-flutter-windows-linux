@@ -185,10 +185,22 @@ $targetDependencies            ]
 // Generated file. Do not edit.
 //
 import Flutter
+import Foundation
 import UIKit
 $imports
+private let xcrossRegistrationLock = NSLock()
+private let xcrossRegisteredRegistries = NSHashTable<AnyObject>.weakObjects()
+
 @_cdecl("${GeneratedPluginsConstants.registrantSymbol}")
 public func xcrossRegisterGeneratedPlugins(_ registry: FlutterPluginRegistry) {
+    let registryObject = registry as AnyObject
+    xcrossRegistrationLock.lock()
+    let alreadyRegistered = xcrossRegisteredRegistries.contains(registryObject)
+    if !alreadyRegistered {
+        xcrossRegisteredRegistries.add(registryObject)
+    }
+    xcrossRegistrationLock.unlock()
+    guard !alreadyRegistered else { return }
 $diagnosticsStart$registrations$diagnosticsEnd}
 ''';
   }

@@ -2583,6 +2583,13 @@ let package = Package(targets: [
       // Exactly one registration block: only plugin_a has a pluginClass.
       expect('if let registrar'.allMatches(source).length, 1);
       expect(source, contains('@_cdecl("XcrossRegisterGeneratedPlugins")'));
+      expect(source, contains('NSHashTable<AnyObject>.weakObjects()'));
+      expect(source, contains('let registryObject = registry as AnyObject'));
+      expect(source, contains('guard !alreadyRegistered else { return }'));
+      expect(
+        source.indexOf('guard !alreadyRegistered else { return }'),
+        lessThan(source.indexOf('PluginA.register(with: registrar)')),
+      );
       expect(source, isNot(contains('[xcross] registering plugin')));
     });
 
@@ -2908,7 +2915,17 @@ API_AVAILABLE(macos(10.15), ios(17.0))
           source,
           contains(
             'public func xcrossRegisterGeneratedPlugins(_ registry: '
-            'FlutterPluginRegistry) {\n}',
+            'FlutterPluginRegistry) {\n'
+            '    let registryObject = registry as AnyObject\n'
+            '    xcrossRegistrationLock.lock()\n'
+            '    let alreadyRegistered = '
+            'xcrossRegisteredRegistries.contains(registryObject)\n'
+            '    if !alreadyRegistered {\n'
+            '        xcrossRegisteredRegistries.add(registryObject)\n'
+            '    }\n'
+            '    xcrossRegistrationLock.unlock()\n'
+            '    guard !alreadyRegistered else { return }\n'
+            '}',
           ),
         );
       },
